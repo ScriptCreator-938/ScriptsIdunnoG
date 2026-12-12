@@ -1828,7 +1828,14 @@ Rayfield:Notify({
    Duration = 5,
    Image = 4483362458,
 })
-
+                                
+Rayfield:Notify({
+   Title = "Non (@NoneUsername0813)",
+   Content = "Non's creation, enjoy.",
+   Duration = 6,
+   Image = "rbxthumb://type=AvatarHeadShot&id=" .. OWNER_USER_ID .. "&w=150&h=150",
+})
+   
 -- Logic Tự Động Load Config Khi Kích Hoạt Script
 task.spawn(function()
     task.wait(1) -- Chờ Rayfield khởi tạo xong các Flag

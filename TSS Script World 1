@@ -101,7 +101,7 @@ local function SetupOwnerTag(player)
                 local label = Instance.new("TextLabel")
                 label.Size = UDim2.new(1, 0, 1, 0)
                 label.BackgroundTransparency = 1
-                label.Text = "👑Hub Owner👑"
+                label.Text = "👑NoneUserHub Owner👑"
                 label.TextColor3 = Color3.fromRGB(255, 215, 0)
                 label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
                 label.TextStrokeTransparency = 0
@@ -163,9 +163,9 @@ end
 if not CheckGame({11455876520}) then return end 
 
 local Window = Rayfield:CreateWindow({
-   Name = "TSS Script - NoneUserHub (World 1)",
+   Name = "🎄 TSS Script - NoneUserHub (World 1) 🎄",
    LoadingTitle = "Loading",
-   LoadingSubtitle = "Made by NoneUsername0813",
+   LoadingSubtitle = "❄️ Made by NoneUsername0813 ❄️",
    ConfigurationSaving = {
       Enabled = true,
       FolderName = "NoneUserHub",

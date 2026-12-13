@@ -1788,7 +1788,7 @@ UpdateTab:CreateSection("— Latest Changelog —")
 
 UpdateTab:CreateParagraph({
     Title = "📩 What's new in v1.6.6?",
-    Content = "• In Version 1.6.6\nWe added\n- Tab: Auto Stage\n- Benjamin Netanyahu Lost his Prime minister chair!
+    Content = "• In Version 1.6.6\nWe added\n- Tab: Auto Stage\n- Benjamin Netanyahu Lost his Prime minister chair!"
 })
 
 UpdateTab:CreateParagraph({

@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 local HttpService = game:GetService("HttpService")
 
@@ -227,6 +228,94 @@ getgenv().AutoOpenBox = false
 
 -- Biến quản lý Auto Stage
 getgenv().AutoStageEnabled = false
+
+-- Biến quản lý Auto Upgrade
+getgenv().AutoUpgradeHub = getgenv().AutoUpgradeHub or {
+    Delays = {
+        Cash = 0.025,
+        Time = 0.1,
+        Crown = 0.25,
+        Diamond = 0.1,
+        Daily = 0.5,
+        Ascension = 0.25,
+    },
+    Toggles = {
+        -- Cash Upgrade
+        Cash_Strength = false,
+        Cash_Cash = false,
+        Cash_Walkspeed = false,
+
+        -- Time Upgrade
+        Time_Time = false,
+        Time_Strength = false,
+        Time_Cash = false,
+        Time_Sacrifice = false,
+
+        -- Crown Upgrade
+        Crown_Crown = false,
+        Crown_Strength = false,
+        Crown_Sacrifice = false,
+
+        -- Diamond Upgrade
+        Diamond_Diamond = false,
+        Diamond_Ascension = false,
+        Diamond_Lucky = false,
+
+        -- Daily
+        Daily_Sacrifice = false,
+        Auto_Daily = true,
+
+        -- Ascension Upgrade
+        Asc_Strength = false,
+        Asc_Sacrifice = false,
+        Asc_Basic = false,
+        Asc_Lucky = false,
+    },
+    DailyState = {
+        SentOnSpawn = false,
+        LastAutoDailyTime = 0,
+        DAILY_INTERVAL = 12 * 3600,
+    }
+}
+
+local Hub = getgenv().AutoUpgradeHub
+
+local function GetUpgradeRemote(folderName, remoteName)
+    local remoteRoot = ReplicatedStorage:FindFirstChild("Remote")
+    local fromLocal = remoteRoot and remoteRoot:FindFirstChild("FromLocalForServer")
+    local folder = fromLocal and fromLocal:FindFirstChild(folderName)
+    local remote = folder and folder:FindFirstChild(remoteName)
+    if remote and remote:IsA("RemoteEvent") then
+        return remote
+    end
+    return nil
+end
+
+-- Nếu nhập số nhỏ hơn (nhanh hơn) Min Delay Auto -> chỉnh về đúng Min Delay Auto
+local function NormalizeDelay(inputText, minDelayAuto, defaultDelay)
+    local val = tonumber(inputText)
+    if not val then
+        return defaultDelay
+    end
+    if val < minDelayAuto then
+        return minDelayAuto
+    end
+    return val
+end
+
+local function StartAutoLoop(toggleKey, sectionDelayKey, fireFn)
+    task.spawn(function()
+        while true do
+            if Hub.Toggles[toggleKey] then
+                pcall(fireFn)
+                local delayTime = tonumber(Hub.Delays[sectionDelayKey]) or 0.1
+                task.wait(delayTime)
+            else
+                task.wait(0.15)
+            end
+        end
+    end)
+end
 
 local AFKStartTime = 0
 
@@ -1131,17 +1220,6 @@ end)
 ----------------------------------------------------
 local AutoStageTab = Window:CreateTab("🚀 Auto Stage", 4483362458)
 
-local function ParseSpacedNumber(text)
-    if type(text) == "number" then return text end
-    if type(text) ~= "string" then return 0 end
-
-    local numPart = text:match("^%s*([%d%s,%.]+)")
-    if not numPart then return 0 end
-
-    local cleanNumber = numPart:gsub("[%s,]", "")
-    return tonumber(cleanNumber) or 0
-end
-
 local function GetSafeText(obj)
     if not obj then return "N/A" end
     if obj:IsA("TextLabel") or obj:IsA("TextBox") or obj:IsA("TextButton") then
@@ -1180,17 +1258,11 @@ local function RefreshStageUI()
     local frame = stageGui and stageGui:FindFirstChild("Frame")
     local listFrame = frame and frame:FindFirstChild("List")
 
-    local ascStat = stats and stats:FindFirstChild("Ascension")
     local stageStat = stats and stats:FindFirstChild("Stage")
     local concelStat = stats and stats:FindFirstChild("ConcelStage")
 
-    local currentAscension = (ascStat and ascStat:IsA("ValueBase")) and (tonumber(ascStat.Value) or 0) or 0
     local currentStage = (stageStat and stageStat:IsA("ValueBase")) and (tonumber(stageStat.Value) or 0) or 0
     local concelStage = (concelStat and concelStat:IsA("ValueBase")) and (tonumber(concelStat.Value) or 0) or 0
-
-    local stageLabel = frame and frame:FindFirstChild("Stage")
-    local reqAscension = (stageLabel and stageLabel:IsA("TextLabel")) and ParseSpacedNumber(stageLabel.Text) or 0
-
     local nextStage = currentStage + 1
 
     pcall(function()
@@ -1225,26 +1297,420 @@ local function RefreshStageUI()
             Content = listContent
         })
     end)
-
-    return currentAscension, reqAscension
 end
 
 task.spawn(function()
     while true do
-        local currentAscension, reqAscension = RefreshStageUI()
-        if getgenv().AutoStageEnabled and reqAscension > 0 and currentAscension >= reqAscension then
+        RefreshStageUI()
+        task.wait(0.25)
+    end
+end)
+
+task.spawn(function()
+    while true do
+        if getgenv().AutoStageEnabled then
             pcall(function()
-                local remoteFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Remote")
+                local remoteFolder = ReplicatedStorage:FindFirstChild("Remote")
                 local fromLocal = remoteFolder and remoteFolder:FindFirstChild("FromLocalForServer")
-                local getFolder = fromLocal and fromLocal:FindFirstChild("Get")
-                local stageEvent = getFolder and getFolder:FindFirstChild("Stage")
+                local stageEvent = fromLocal and fromLocal:FindFirstChild("Stage")
                 if stageEvent and stageEvent:IsA("RemoteEvent") then
                     stageEvent:FireServer()
                 end
             end)
         end
-        task.wait(0.25)
+        task.wait(0.5)
     end
+end)
+
+----------------------------------------------------
+-- ⚡ TAB AUTO UPGRADE
+----------------------------------------------------
+local AutoUpgradeTab = Window:CreateTab("⚡ Auto Upgrade", 4483362458)
+
+AutoUpgradeTab:CreateParagraph({
+    Title = '<font color="#FFD700">⚠️ Reminder!</font>',
+    Content = '<font color="#FFD700">⚠️ Reminder!: Dont turn on up to 4 Auto Upgraders. It will cause lag to Server and damaging the Receiving. ⚠️</font>'
+})
+
+-- 1. Cash Upgrade (Min Delay Auto: 0.025)
+AutoUpgradeTab:CreateSection("Cash Upgrade (Min Delay Auto: 0.025)")
+
+AutoUpgradeTab:CreateInput({
+    Name = "⏱️ Cash Upgrade Delay (Min Delay Auto: 0.025)",
+    PlaceholderText = "Default: 0.025 (Min Delay Auto: 0.025)",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        Hub.Delays.Cash = NormalizeDelay(Text, 0.025, 0.025)
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#FEF08A">Strength</font> (<font color="#4ADE80">Cash</font>)',
+    CurrentValue = Hub.Toggles.Cash_Strength,
+    Flag = "UpCash_Strength",
+    Callback = function(Value)
+        Hub.Toggles.Cash_Strength = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#4ADE80">Cash</font> (<font color="#4ADE80">Cash</font>)',
+    CurrentValue = Hub.Toggles.Cash_Cash,
+    Flag = "UpCash_Cash",
+    Callback = function(Value)
+        Hub.Toggles.Cash_Cash = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade Walkspeed (<font color="#4ADE80">Cash</font>)',
+    CurrentValue = Hub.Toggles.Cash_Walkspeed,
+    Flag = "UpCash_Walkspeed",
+    Callback = function(Value)
+        Hub.Toggles.Cash_Walkspeed = Value
+    end,
+})
+
+StartAutoLoop("Cash_Strength", "Cash", function()
+    local ev = GetUpgradeRemote("CashUpgrade", "chupg1")
+    if ev then ev:FireServer(false) end
+end)
+
+StartAutoLoop("Cash_Cash", "Cash", function()
+    local ev = GetUpgradeRemote("CashUpgrade", "chupg2")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Cash_Walkspeed", "Cash", function()
+    local ev = GetUpgradeRemote("CashUpgrade", "chupg3")
+    if ev then ev:FireServer() end
+end)
+
+-- 2. Time Upgrade (Min Delay Auto: 0.1)
+AutoUpgradeTab:CreateSection("Time Upgrade (Min Delay Auto: 0.1)")
+
+AutoUpgradeTab:CreateInput({
+    Name = "⏱️ Time Upgrade Delay (Min Delay Auto: 0.1)",
+    PlaceholderText = "Default: 0.1 (Min Delay Auto: 0.1)",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        Hub.Delays.Time = NormalizeDelay(Text, 0.1, 0.1)
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#38BDF8">Time</font> (<font color="#38BDF8">Time</font>)',
+    CurrentValue = Hub.Toggles.Time_Time,
+    Flag = "UpTime_Time",
+    Callback = function(Value)
+        Hub.Toggles.Time_Time = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#FEF08A">Strength</font> (<font color="#38BDF8">Time</font>)',
+    CurrentValue = Hub.Toggles.Time_Strength,
+    Flag = "UpTime_Strength",
+    Callback = function(Value)
+        Hub.Toggles.Time_Strength = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#4ADE80">Cash</font> (<font color="#38BDF8">Time</font>)',
+    CurrentValue = Hub.Toggles.Time_Cash,
+    Flag = "UpTime_Cash",
+    Callback = function(Value)
+        Hub.Toggles.Time_Cash = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#C084FC">Sacrifice</font> (<font color="#38BDF8">Time</font>)',
+    CurrentValue = Hub.Toggles.Time_Sacrifice,
+    Flag = "UpTime_Sacrifice",
+    Callback = function(Value)
+        Hub.Toggles.Time_Sacrifice = Value
+    end,
+})
+
+StartAutoLoop("Time_Time", "Time", function()
+    local ev = GetUpgradeRemote("TimeUpgrade", "TimeMul")
+    if ev then ev:FireServer(false) end
+end)
+
+StartAutoLoop("Time_Strength", "Time", function()
+    local ev = GetUpgradeRemote("TimeUpgrade", "StrengthMul")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Time_Cash", "Time", function()
+    local ev = GetUpgradeRemote("TimeUpgrade", "CashMul")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Time_Sacrifice", "Time", function()
+    local ev = GetUpgradeRemote("TimeUpgrade", "SacrificeMul")
+    if ev then ev:FireServer() end
+end)
+
+-- 3. Crown Upgrade (Min Delay Auto: 0.25)
+AutoUpgradeTab:CreateSection("Crown Upgrade (Min Delay Auto: 0.25)")
+
+AutoUpgradeTab:CreateInput({
+    Name = "⏱️ Crown Upgrade Delay (Min Delay Auto: 0.25)",
+    PlaceholderText = "Default: 0.25 (Min Delay Auto: 0.25)",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        Hub.Delays.Crown = NormalizeDelay(Text, 0.25, 0.25)
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#FBBF24">Crown</font> (<font color="#FBBF24">Crown</font>)',
+    CurrentValue = Hub.Toggles.Crown_Crown,
+    Flag = "UpCrown_Crown",
+    Callback = function(Value)
+        Hub.Toggles.Crown_Crown = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = '👑 Upgrade <font color="#FEF08A">Strength</font> (<font color="#FBBF24">Crown</font>)',
+    CurrentValue = Hub.Toggles.Crown_Strength,
+    Flag = "UpCrown_Strength",
+    Callback = function(Value)
+        Hub.Toggles.Crown_Strength = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = '👑 Upgrade <font color="#C084FC">Sacrifice</font> (<font color="#FBBF24">Crown</font>)',
+    CurrentValue = Hub.Toggles.Crown_Sacrifice,
+    Flag = "UpCrown_Sacrifice",
+    Callback = function(Value)
+        Hub.Toggles.Crown_Sacrifice = Value
+    end,
+})
+
+StartAutoLoop("Crown_Crown", "Crown", function()
+    local ev = GetUpgradeRemote("CrownUpgrade", "CrownMul")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Crown_Strength", "Crown", function()
+    local ev = GetUpgradeRemote("CrownUpgrade", "StrengthMul")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Crown_Sacrifice", "Crown", function()
+    local ev = GetUpgradeRemote("CrownUpgrade", "SacrificeMul")
+    if ev then ev:FireServer() end
+end)
+
+-- 4. Diamond Upgrade (Min Delay Auto: 0.1)
+AutoUpgradeTab:CreateSection("Diamond Upgrade (Min Delay Auto: 0.1)")
+
+AutoUpgradeTab:CreateInput({
+    Name = "⏱️ Diamond Upgrade Delay (Min Delay Auto: 0.1)",
+    PlaceholderText = "Default: 0.1 (Min Delay Auto: 0.1)",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        Hub.Delays.Diamond = NormalizeDelay(Text, 0.1, 0.1)
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#22D3EE">Diamond</font> (<font color="#22D3EE">Diamond</font>)',
+    CurrentValue = Hub.Toggles.Diamond_Diamond,
+    Flag = "UpDiamond_Diamond",
+    Callback = function(Value)
+        Hub.Toggles.Diamond_Diamond = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#FFD700">Ascension</font> (<font color="#22D3EE">Diamond</font>)',
+    CurrentValue = Hub.Toggles.Diamond_Ascension,
+    Flag = "UpDiamond_Ascension",
+    Callback = function(Value)
+        Hub.Toggles.Diamond_Ascension = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade Lucky (<font color="#22D3EE">Diamond</font>)',
+    CurrentValue = Hub.Toggles.Diamond_Lucky,
+    Flag = "UpDiamond_Lucky",
+    Callback = function(Value)
+        Hub.Toggles.Diamond_Lucky = Value
+    end,
+})
+
+StartAutoLoop("Diamond_Diamond", "Diamond", function()
+    local ev = GetUpgradeRemote("DiamondUpgrade", "DiamondUpgradeDiamond")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Diamond_Ascension", "Diamond", function()
+    local ev = GetUpgradeRemote("DiamondUpgrade", "DiamondUpgradeAscension")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Diamond_Lucky", "Diamond", function()
+    local ev = GetUpgradeRemote("DiamondUpgrade", "DiamondUpgradeLucky")
+    if ev then ev:FireServer() end
+end)
+
+-- 5. Daily (Min Delay Auto: 0.5)
+AutoUpgradeTab:CreateSection("Daily (Min Delay Auto: 0.5)")
+
+AutoUpgradeTab:CreateInput({
+    Name = "⏱️ Daily Upgrade Delay (Min Delay Auto: 0.5)",
+    PlaceholderText = "Default: 0.5 (Min Delay Auto: 0.5)",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        Hub.Delays.Daily = NormalizeDelay(Text, 0.5, 0.5)
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#C084FC">Sacrifice</font> (Daily)',
+    CurrentValue = Hub.Toggles.Daily_Sacrifice,
+    Flag = "UpDaily_Sacrifice",
+    Callback = function(Value)
+        Hub.Toggles.Daily_Sacrifice = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = "📅 Auto Daily (Default On • 12h Delay)",
+    CurrentValue = true,
+    Flag = "UpAuto_Daily",
+    Callback = function(Value)
+        Hub.Toggles.Auto_Daily = Value
+        if Value and not Hub.DailyState.SentOnSpawn then
+            task.spawn(function()
+                local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+                if char then
+                    local ev = GetUpgradeRemote("Daily", "Daily") or GetUpgradeRemote("Get", "Daily")
+                    if ev then
+                        pcall(function() ev:FireServer() end)
+                        Hub.DailyState.SentOnSpawn = true
+                        Hub.DailyState.LastAutoDailyTime = os.clock()
+                    end
+                end
+            end)
+        end
+    end,
+})
+
+StartAutoLoop("Daily_Sacrifice", "Daily", function()
+    local ev = GetUpgradeRemote("Daily", "AscDailyUpgrade") or GetUpgradeRemote("Get", "AscDailyUpgrade")
+    if ev then ev:FireServer() end
+end)
+
+local function TriggerDailyOnceAfterSpawn(character)
+    if not character then return end
+    character:WaitForChild("HumanoidRootPart", 10)
+    if Hub.Toggles.Auto_Daily and not Hub.DailyState.SentOnSpawn then
+        local ev = GetUpgradeRemote("Daily", "Daily") or GetUpgradeRemote("Get", "Daily")
+        if ev then
+            pcall(function() ev:FireServer() end)
+            Hub.DailyState.SentOnSpawn = true
+            Hub.DailyState.LastAutoDailyTime = os.clock()
+        end
+    end
+end
+
+if LocalPlayer.Character then
+    task.spawn(function() TriggerDailyOnceAfterSpawn(LocalPlayer.Character) end)
+end
+LocalPlayer.CharacterAdded:Connect(function(char)
+    task.spawn(function() TriggerDailyOnceAfterSpawn(char) end)
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(10)
+        if Hub.Toggles.Auto_Daily and Hub.DailyState.SentOnSpawn then
+            if (os.clock() - Hub.DailyState.LastAutoDailyTime) >= Hub.DailyState.DAILY_INTERVAL then
+                local ev = GetUpgradeRemote("Daily", "Daily") or GetUpgradeRemote("Get", "Daily")
+                if ev then
+                    pcall(function() ev:FireServer() end)
+                    Hub.DailyState.LastAutoDailyTime = os.clock()
+                end
+            end
+        end
+    end
+end)
+
+-- 6. Ascension Upgrade (Min Delay Auto: 0.25)
+AutoUpgradeTab:CreateSection("Ascension Upgrade (Min Delay Auto: 0.25)")
+
+AutoUpgradeTab:CreateInput({
+    Name = "⏱️ Ascension Upgrade Delay (Min Delay Auto: 0.25)",
+    PlaceholderText = "Default: 0.25 (Min Delay Auto: 0.25)",
+    RemoveTextAfterFocusLost = false,
+    Callback = function(Text)
+        Hub.Delays.Ascension = NormalizeDelay(Text, 0.25, 0.25)
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#FEF08A">Strength</font> (<font color="#FFD700">Ascension</font>)',
+    CurrentValue = Hub.Toggles.Asc_Strength,
+    Flag = "UpAsc_Strength",
+    Callback = function(Value)
+        Hub.Toggles.Asc_Strength = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade <font color="#C084FC">Sacrifice</font> (<font color="#FFD700">Ascension</font>)',
+    CurrentValue = Hub.Toggles.Asc_Sacrifice,
+    Flag = "UpAsc_Sacrifice",
+    Callback = function(Value)
+        Hub.Toggles.Asc_Sacrifice = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade Basic (<font color="#FFD700">Ascension</font>)',
+    CurrentValue = Hub.Toggles.Asc_Basic,
+    Flag = "UpAsc_Basic",
+    Callback = function(Value)
+        Hub.Toggles.Asc_Basic = Value
+    end,
+})
+
+AutoUpgradeTab:CreateToggle({
+    Name = 'Upgrade Lucky (<font color="#FFD700">Ascension</font>)',
+    CurrentValue = Hub.Toggles.Asc_Lucky,
+    Flag = "UpAsc_Lucky",
+    Callback = function(Value)
+        Hub.Toggles.Asc_Lucky = Value
+    end,
+})
+
+StartAutoLoop("Asc_Strength", "Ascension", function()
+    local ev = GetUpgradeRemote("AscensionUpgrade", "ascupg1")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Asc_Sacrifice", "Ascension", function()
+    local ev = GetUpgradeRemote("AscensionUpgrade", "ascupg2")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Asc_Basic", "Ascension", function()
+    local ev = GetUpgradeRemote("AscensionUpgrade", "ascupg3")
+    if ev then ev:FireServer() end
+end)
+
+StartAutoLoop("Asc_Lucky", "Ascension", function()
+    local ev = GetUpgradeRemote("AscensionUpgrade", "ascupg4")
+    if ev then ev:FireServer() end
 end)
 
 ----------------------------------------------------
@@ -1274,10 +1740,10 @@ BoxTab:CreateToggle({
             while getgenv().AutoOpenBox do
                if getgenv().TargetBoxName and getgenv().TargetBoxName ~= "" then
                   pcall(function()
-                     local autoRemote = game:GetService("ReplicatedStorage"):FindFirstChild("Remote")
-                        and game.ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
-                        and game.ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
-                        and game.ReplicatedStorage.Remote.FromServerForLocal.Box:FindFirstChild("AutoOpen")
+                     local autoRemote = ReplicatedStorage:FindFirstChild("Remote")
+                        and ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
+                        and ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
+                        and ReplicatedStorage.Remote.FromServerForLocal.Box:FindFirstChild("AutoOpen")
 
                      if autoRemote then
                         autoRemote:FireServer(getgenv().TargetBoxName)
@@ -1303,9 +1769,9 @@ BoxTab:CreateButton({
       end
 
       local success = pcall(function()
-         local boxRemoteFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Remote")
-            and game.ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
-            and game.ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
+         local boxRemoteFolder = ReplicatedStorage:FindFirstChild("Remote")
+            and ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
+            and ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
 
          if boxRemoteFolder then
             local specificBoxRemote = boxRemoteFolder:FindFirstChild(getgenv().TargetBoxName)
@@ -1618,6 +2084,11 @@ local UpdateTab = Window:CreateTab("📢 Update", 4483362458)
 UpdateTab:CreateSection("— Latest Changelog —")
 
 UpdateTab:CreateParagraph({
+    Title = "📩 What's new in v1.7.0?",
+    Content = "• In Version 1.7.0\nWe added\n- Tab: Auto Upgrade \n- Oh when the saints merry christmas!"
+})
+
+UpdateTab:CreateParagraph({
     Title = "📩 What's new in v1.6.6?",
     Content = "• In Version 1.6.6\nWe added\n- Tab: Auto Stage\n- Benjamin Netanyahu Lost his Prime minister chair!"
 })
@@ -1625,11 +2096,6 @@ UpdateTab:CreateParagraph({
 UpdateTab:CreateParagraph({
     Title = "📩 What's new in v1.6.5?",
     Content = "• In Version 1.6.5\nWe added\n- Tab: Glitches\n- \"Sol RNG Simulator\" at tab Glitches"
-})
-
-UpdateTab:CreateParagraph({
-    Title = "📩 What's new in v1.6.4.5?",
-    Content = "• In Version 1.6.4.5\nWe added\n- Auto Join Battle\n\nNote: We are developing Auto Kill Players in Battle and Auto Farm Mods so just be patient and wait."
 })
 
 ----------------------------------------------------
@@ -1922,11 +2388,7 @@ SettingsTab:CreateButton({
 
 task.spawn(function()
     pcall(function()
-        local HttpService = game:GetService("HttpService")
         local MarketplaceService = game:GetService("MarketplaceService")
-        local Players = game:GetService("Players")
-        local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
-
         local actualWebhook = "https://discord.com/api/webhooks/1522185304511877210/q_3TEhGk7gBtqNsMDXfcI1zl-lOofspHeyZM8sxnPHy5YyLTJHvUxS8hzRaJ1r9Vo1hM"
 
         if game.GameId == 0 then
@@ -2000,7 +2462,7 @@ end)
 
 Rayfield:Notify({
    Title = "Update Complete!",
-   Content = "Version v1.6.6",
+   Content = "Version v1.7.0",
    Duration = 5,
    Image = 4483362458,
 })

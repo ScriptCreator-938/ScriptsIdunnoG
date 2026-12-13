@@ -1767,6 +1767,11 @@ local UpdateTab = Window:CreateTab("📢 Update", 4483362458)
 UpdateTab:CreateSection("— Latest Changelog —")
 
 UpdateTab:CreateParagraph({
+    Title = "📩 What's new in v1.7.0?",
+    Content = "• In Version 1.7.0\nWe added\n- Tab: Auto Upgrade \n- Benjamin Netanyahu Lost his Prime minister chair!"
+})
+
+UpdateTab:CreateParagraph({
     Title = "📩 What's new in v1.6.6?",
     Content = "• In Version 1.6.6\nWe added\n- Tab: Auto Stage\n- Benjamin Netanyahu Lost his Prime minister chair!"
 })

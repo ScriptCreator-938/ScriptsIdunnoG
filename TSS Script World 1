@@ -213,6 +213,8 @@ getgenv().AutoJoinBattle = false
 getgenv().AutoResetRNG = false
 getgenv().ResetDelayValue = 1.0
 
+getgenv().NoneUserHub_TeleportButton = getgenv().NoneUserHub_TeleportButton or nil 
+
 getgenv().LowGraphics = false
 getgenv().NightTimeMode = false
 getgenv().AutoJumpAFK = false
@@ -1425,9 +1427,69 @@ CreditTab:CreateParagraph({
     Title = "👤 Creator Information", 
     Content = "Owner & Creator: NoneUsername0813\nStatus: " .. IsOwnerInServer
 })
+-- Hàm tạo nút Teleport
+local function CreateTeleportButton()
+    if getgenv().NoneUserHub_TeleportButton then return end
+
+    -- Thay 'Tab' bằng tên biến Tab của bạn nếu đặt tên khác
+    getgenv().NoneUserHub_TeleportButton = CreditTab:CreateButton({
+        Name = "Teleport to 👑 NoneUserHub Owner 👑",
+        Callback = function()
+            local ownerPlayer = Players:GetPlayerByUserId(OWNER_USER_ID)
+            
+            if ownerPlayer and ownerPlayer.Character and ownerPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                local myChar = LocalPlayer.Character
+                if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+                    myChar.HumanoidRootPart.CFrame = ownerPlayer.Character.HumanoidRootPart.CFrame * CFrame.new(0, 3, 0)
+                    
+                    Rayfield:Notify({
+                        Title = "Teleported",
+                        Content = "Teleported to 👑 NoneUserHub Owner 👑",
+                        Duration = 3,
+                        Image = 4483362458
+                    })
+                end
+            else
+                Rayfield:Notify({
+                    Title = "Failed to teleport",
+                    Content = "Owner can't load the character or left the server",
+                    Duration = 3,
+                    Image = 4483362458
+                })
+            end
+        end,
+    })
+end
+
+-- Hàm xóa (ẩn) nút Teleport
+local function RemoveTeleportButton()
+    if getgenv().NoneUserHub_TeleportButton then
+        getgenv().NoneUserHub_TeleportButton:Destroy()
+        getgenv().NoneUserHub_TeleportButton = nil
+    end
+end
+
+-- 1. Kiểm tra ngay lúc chạy script
+if Players:GetPlayerByUserId(OWNER_USER_ID) then
+    CreateTeleportButton()
+end
+
+-- 2. Khi có người vào server
+Players.PlayerAdded:Connect(function(player)
+    if player.UserId == OWNER_USER_ID then
+        CreateTeleportButton()
+    end
+end)
+
+-- 3. Khi có người rời server
+Players.PlayerRemoving:Connect(function(player)
+    if player.UserId == OWNER_USER_ID then
+        RemoveTeleportButton()
+    end
+end)
 CreditTab:CreateParagraph({
     Title = "💬 Message", 
-    Content = "Thank for using my script! If you see any issue in this script, comment it on Scriptblox web. Love you all!"
+    Content = "Thank for using my script! If you see any issue in this script, comment it on Scriptblox  web or send a feedback. Love you all!"
 })
 
 ----------------------------------------------------

@@ -341,6 +341,8 @@ getgenv().AutoJumpDelay = 5
 getgenv().EnableFPSLimit = false
 getgenv().TargetFPS = 60
 
+getgenv().AutoStageEnabled = false
+
 getgenv().TargetBoxName = ""
 getgenv().AutoOpenBox = false
 
@@ -1350,6 +1352,127 @@ task.spawn(function()
 end)
 
 ----------------------------------------------------
+-- 🚀 TAB AUTO STAGE
+----------------------------------------------------
+local AutoStageTab = Window:CreateTab("🚀 Auto Stage", 4483362458)
+
+local function ParseSpacedNumber(text)
+    if type(text) == "number" then return text end
+    if type(text) ~= "string" then return 0 end
+
+    local numPart = text:match("^%s*([%d%s,%.]+)")
+    if not numPart then return 0 end
+
+    local cleanNumber = numPart:gsub("[%s,]", "")
+    return tonumber(cleanNumber) or 0
+end
+
+local function GetSafeText(obj)
+    if not obj then return "N/A" end
+    if obj:IsA("TextLabel") or obj:IsA("TextBox") or obj:IsA("TextButton") then
+        return obj.Text
+    elseif obj:IsA("ValueBase") then
+        return tostring(obj.Value)
+    end
+    return "N/A"
+end
+
+AutoStageTab:CreateSection("— Auto Stage Controller —")
+
+AutoStageTab:CreateToggle({
+    Name = "🚀 Auto Stage (On / Off)",
+    CurrentValue = false,
+    Flag = "AutoStageToggle",
+    Callback = function(Value)
+        getgenv().AutoStageEnabled = Value
+    end,
+})
+
+local StageInfoBox = AutoStageTab:CreateParagraph({
+    Title = "Stage Status",
+    Content = "Your Current Stage: 0\nYour Next Stage: 1\nYour Concel (Hide) Stage: 0"
+})
+
+local StageListBox = AutoStageTab:CreateParagraph({
+    Title = "Next Stage 1",
+    Content = "Loading..."
+})
+
+local function RefreshStageUI()
+    local stats = LocalPlayer:FindFirstChild("Stats")
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    local stageGui = playerGui and playerGui:FindFirstChild("StageScreenGui")
+    local frame = stageGui and stageGui:FindFirstChild("Frame")
+    local listFrame = frame and frame:FindFirstChild("List")
+
+    local ascStat = stats and stats:FindFirstChild("Ascension")
+    local stageStat = stats and stats:FindFirstChild("Stage")
+    local concelStat = stats and stats:FindFirstChild("ConcelStage")
+
+    local currentAscension = (ascStat and ascStat:IsA("ValueBase")) and (tonumber(ascStat.Value) or 0) or 0
+    local currentStage = (stageStat and stageStat:IsA("ValueBase")) and (tonumber(stageStat.Value) or 0) or 0
+    local concelStage = (concelStat and concelStat:IsA("ValueBase")) and (tonumber(concelStat.Value) or 0) or 0
+
+    local stageLabel = frame and frame:FindFirstChild("Stage")
+    local reqAscension = (stageLabel and stageLabel:IsA("TextLabel")) and ParseSpacedNumber(stageLabel.Text) or 0
+
+    local nextStage = currentStage + 1
+
+    pcall(function()
+        StageInfoBox:Set({
+            Title = "Stage Status",
+            Content = string.format(
+                "Your Current Stage: %s\nYour Next Stage: %s\nYour Concel (Hide) Stage: %s",
+                tostring(currentStage),
+                tostring(nextStage),
+                tostring(concelStage)
+            )
+        })
+    end)
+
+    local strengthText = listFrame and GetSafeText(listFrame:FindFirstChild("Strengh")) or "N/A"
+    local cashText = listFrame and GetSafeText(listFrame:FindFirstChild("Cash")) or "N/A"
+    local sacrificeText = listFrame and GetSafeText(listFrame:FindFirstChild("Sacrifice")) or "N/A"
+    local ascensionText = listFrame and GetSafeText(listFrame:FindFirstChild("Ascension")) or "N/A"
+    local boxSpeedText = listFrame and GetSafeText(listFrame:FindFirstChild("BoxSpeed")) or "N/A"
+
+    local listContent = table.concat({
+        '<font color="#F4C2A8">' .. strengthText .. '</font>',
+        '<font color="#4ADE80">' .. cashText .. '</font>',
+        '<font color="#D8B4FE">' .. sacrificeText .. '</font>',
+        '<font color="#FFD700">' .. ascensionText .. '</font>',
+        '<font color="#FF80BF">' .. boxSpeedText .. '</font>',
+    }, "\n")
+
+    pcall(function()
+        StageListBox:Set({
+            Title = "Next Stage " .. tostring(nextStage),
+            Content = listContent
+        })
+    end)
+
+    return currentAscension, reqAscension
+end
+
+task.spawn(function()
+    while true do
+        local currentAscension, reqAscension = RefreshStageUI()
+        if getgenv().AutoStageEnabled and reqAscension > 0 and currentAscension >= reqAscension then
+            pcall(function()
+                local remoteFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Remote")
+                local fromLocal = remoteFolder and remoteFolder:FindFirstChild("FromLocalForServer")
+                local getFolder = fromLocal and fromLocal:FindFirstChild("Get")
+                local stageEvent = getFolder and getFolder:FindFirstChild("Stage")
+                if stageEvent and stageEvent:IsA("RemoteEvent") then
+                    stageEvent:FireServer()
+                end
+            end)
+        end
+        task.wait(0.25)
+    end
+end)
+
+----------------------------------------------------
 -- 📦 TAB BOX
 ----------------------------------------------------
 local BoxTab = Window:CreateTab("📦 Box", 4483362458)
@@ -1662,6 +1785,11 @@ CreditTab:CreateParagraph({
 local UpdateTab = Window:CreateTab("📢 Update", 4483362458)
 
 UpdateTab:CreateSection("— Latest Changelog —")
+
+UpdateTab:CreateParagraph({
+    Title = "📩 What's new in v1.6.6?",
+    Content = "• In Version 1.6.6\nWe added\n- Tab: Auto Stage\n- Benjamin Netanyahu Lost his Prime minister chair!
+})
 
 UpdateTab:CreateParagraph({
     Title = "📌 World 2 Release Note",
@@ -2045,7 +2173,7 @@ end)
 
 Rayfield:Notify({
    Title = "Update Complete!",
-   Content = "Version v1.6.5",
+   Content = "Version v1.6.6",
    Duration = 5,
    Image = 4483362458,
 })

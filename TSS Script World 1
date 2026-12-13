@@ -1618,6 +1618,11 @@ local UpdateTab = Window:CreateTab("📢 Update", 4483362458)
 UpdateTab:CreateSection("— Latest Changelog —")
 
 UpdateTab:CreateParagraph({
+    Title = "📩 What's new in v1.6.6?",
+    Content = "• In Version 1.6.6\nWe added\n- Tab: Auto Stage\n- Benjamin Netanyahu Lost his Prime minister chair!
+})
+
+UpdateTab:CreateParagraph({
     Title = "📩 What's new in v1.6.5?",
     Content = "• In Version 1.6.5\nWe added\n- Tab: Glitches\n- \"Sol RNG Simulator\" at tab Glitches"
 })
@@ -1625,11 +1630,6 @@ UpdateTab:CreateParagraph({
 UpdateTab:CreateParagraph({
     Title = "📩 What's new in v1.6.4.5?",
     Content = "• In Version 1.6.4.5\nWe added\n- Auto Join Battle\n\nNote: We are developing Auto Kill Players in Battle and Auto Farm Mods so just be patient and wait."
-})
-
-UpdateTab:CreateParagraph({
-    Title = "📩 What's new in v1.6.4.25?",
-    Content = "• In Version 1.6.4.25\nWe fixed\n- Auto Boss bug lost Combat tool"
 })
 
 ----------------------------------------------------
@@ -2000,7 +2000,7 @@ end)
 
 Rayfield:Notify({
    Title = "Update Complete!",
-   Content = "Version v1.6.5",
+   Content = "Version v1.6.6",
    Duration = 5,
    Image = 4483362458,
 })

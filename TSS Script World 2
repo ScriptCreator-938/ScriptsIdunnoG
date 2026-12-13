@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local LocalPlayer = Players.LocalPlayer
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local HttpService = game:GetService("HttpService")
 
 local OWNER_SECRET_KEY = "8d7ddzqlc" 
@@ -131,10 +132,6 @@ pcall(function()
         end
     end
 end)
-
-local HttpService = game:GetService("HttpService")
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 
 -- Link chuẩn trực tiếp tới Raw GitHub Blacklist
 local BlacklistURL = "https://raw.githubusercontent.com/ScriptCreator-938/ScriptsIdunnoG/main/Blacklist.json"
@@ -783,7 +780,7 @@ for i = 5, 6 do
 end
 
 task.spawn(function()
-   local remoteFolder = game:GetService("ReplicatedStorage"):WaitForChild("Remote"):WaitForChild("FromLocalForServer"):WaitForChild("Get")
+   local remoteFolder = ReplicatedStorage:WaitForChild("Remote"):WaitForChild("FromLocalForServer"):WaitForChild("Get")
 
    while true do
       local stats = LocalPlayer:FindFirstChild("Stats")
@@ -1020,16 +1017,14 @@ local GlitchesTab = Window:CreateTab("🌀 Glitches", 4483362458)
 GlitchesTab:CreateButton({
     Name = "Fire ISpySomeonesItems",
     Callback = function()
-
-loadstring(game:HttpGet("https://raw.githubusercontent.com/ScriptCreator-938/ScriptsIdunnoG/main/Spy%20Items%20TSS%20Script"))()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ScriptCreator-938/ScriptsIdunnoG/main/Spy%20Items%20TSS%20Script"))()
     end
 })
 
 GlitchesTab:CreateButton({
     Name = "Fire Rolling Reward [LIMITED]",
     Callback = function()
-
-loadstring(game:HttpGet("https://raw.githubusercontent.com/ScriptCreator-938/ScriptsIdunnoG/main/Dupe%20Glitch%20TSS%20Script"))()
+        loadstring(game:HttpGet("https://raw.githubusercontent.com/ScriptCreator-938/ScriptsIdunnoG/main/Dupe%20Glitch%20TSS%20Script"))()
     end
 })
 
@@ -1211,7 +1206,6 @@ local function IsBossAvailableToWait(bossName)
             and workspace.Bosses:FindFirstChild("Waiting")
             and workspace.Bosses.Waiting:FindFirstChild(bossName)
             and workspace.Bosses.Waiting[bossName]:FindFirstChild("Part")
-            and workspace.Bosses.Waiting[bossName].Part:FindFirstChild("BillboardGui")
             and workspace.Bosses.Waiting[bossName].Part.BillboardGui:FindFirstChild("Time")
 
         if waitingLabel and waitingLabel:IsA("TextLabel") then
@@ -1356,17 +1350,6 @@ end)
 ----------------------------------------------------
 local AutoStageTab = Window:CreateTab("🚀 Auto Stage", 4483362458)
 
-local function ParseSpacedNumber(text)
-    if type(text) == "number" then return text end
-    if type(text) ~= "string" then return 0 end
-
-    local numPart = text:match("^%s*([%d%s,%.]+)")
-    if not numPart then return 0 end
-
-    local cleanNumber = numPart:gsub("[%s,]", "")
-    return tonumber(cleanNumber) or 0
-end
-
 local function GetSafeText(obj)
     if not obj then return "N/A" end
     if obj:IsA("TextLabel") or obj:IsA("TextBox") or obj:IsA("TextButton") then
@@ -1405,17 +1388,11 @@ local function RefreshStageUI()
     local frame = stageGui and stageGui:FindFirstChild("Frame")
     local listFrame = frame and frame:FindFirstChild("List")
 
-    local ascStat = stats and stats:FindFirstChild("Ascension")
     local stageStat = stats and stats:FindFirstChild("Stage")
     local concelStat = stats and stats:FindFirstChild("ConcelStage")
 
-    local currentAscension = (ascStat and ascStat:IsA("ValueBase")) and (tonumber(ascStat.Value) or 0) or 0
     local currentStage = (stageStat and stageStat:IsA("ValueBase")) and (tonumber(stageStat.Value) or 0) or 0
     local concelStage = (concelStat and concelStat:IsA("ValueBase")) and (tonumber(concelStat.Value) or 0) or 0
-
-    local stageLabel = frame and frame:FindFirstChild("Stage")
-    local reqAscension = (stageLabel and stageLabel:IsA("TextLabel")) and ParseSpacedNumber(stageLabel.Text) or 0
-
     local nextStage = currentStage + 1
 
     pcall(function()
@@ -1450,25 +1427,28 @@ local function RefreshStageUI()
             Content = listContent
         })
     end)
-
-    return currentAscension, reqAscension
 end
 
 task.spawn(function()
     while true do
-        local currentAscension, reqAscension = RefreshStageUI()
-        if getgenv().AutoStageEnabled and reqAscension > 0 and currentAscension >= reqAscension then
+        RefreshStageUI()
+        task.wait(0.25)
+    end
+end)
+
+task.spawn(function()
+    while true do
+        if getgenv().AutoStageEnabled then
             pcall(function()
-                local remoteFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Remote")
+                local remoteFolder = ReplicatedStorage:FindFirstChild("Remote")
                 local fromLocal = remoteFolder and remoteFolder:FindFirstChild("FromLocalForServer")
-                local getFolder = fromLocal and fromLocal:FindFirstChild("Get")
-                local stageEvent = getFolder and getFolder:FindFirstChild("Stage")
+                local stageEvent = fromLocal and fromLocal:FindFirstChild("Stage")
                 if stageEvent and stageEvent:IsA("RemoteEvent") then
                     stageEvent:FireServer()
                 end
             end)
         end
-        task.wait(0.25)
+        task.wait(0.5)
     end
 end)
 
@@ -1499,10 +1479,10 @@ BoxTab:CreateToggle({
             while getgenv().AutoOpenBox do
                if getgenv().TargetBoxName and getgenv().TargetBoxName ~= "" then
                   pcall(function()
-                     local autoRemote = game:GetService("ReplicatedStorage"):FindFirstChild("Remote")
-                        and game.ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
-                        and game.ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
-                        and game.ReplicatedStorage.Remote.FromServerForLocal.Box:FindFirstChild("AutoOpen")
+                     local autoRemote = ReplicatedStorage:FindFirstChild("Remote")
+                        and ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
+                        and ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
+                        and ReplicatedStorage.Remote.FromServerForLocal.Box:FindFirstChild("AutoOpen")
 
                      if autoRemote then
                         autoRemote:FireServer(getgenv().TargetBoxName)
@@ -1528,9 +1508,9 @@ BoxTab:CreateButton({
       end
 
       local success = pcall(function()
-         local boxRemoteFolder = game:GetService("ReplicatedStorage"):FindFirstChild("Remote")
-            and game.ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
-            and game.ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
+         local boxRemoteFolder = ReplicatedStorage:FindFirstChild("Remote")
+            and ReplicatedStorage.Remote:FindFirstChild("FromServerForLocal")
+            and ReplicatedStorage.Remote.FromServerForLocal:FindFirstChild("Box")
 
          if boxRemoteFolder then
             local specificBoxRemote = boxRemoteFolder:FindFirstChild(getgenv().TargetBoxName)
@@ -1943,7 +1923,6 @@ SettingsTab:CreateButton({
 SettingsTab:CreateSection("⚙️ Configuration Management")
 local ConfigStatusLabel = SettingsTab:CreateLabel("Active Config: [" .. activeConfigName .. "]")
 
--- Tăng giới hạn lấy danh sách Config từ 5 lên 10
 local function GetSavedConfigs()
     local configList = {}
     if listfiles then
@@ -1952,7 +1931,7 @@ local function GetSavedConfigs()
             local name = string.match(file, "NoneUserHub_Config_(.-)%.json$")
             if name then
                 table.insert(configList, name)
-                if #configList >= 10 then break end -- Đã nâng lên 10 slots
+                if #configList >= 10 then break end
             end
         end
     end
@@ -1961,7 +1940,7 @@ local function GetSavedConfigs()
 end
 
 local ConfigDropdown = SettingsTab:CreateDropdown({
-    Name = "Select Saved Config (Max 10)", -- Đổi nhãn hiển thị thành Max 10
+    Name = "Select Saved Config (Max 10)",
     Options = GetSavedConfigs(),
     CurrentOption = {GetSavedConfigs()[1] or "None"},
     MultipleOptions = false,
@@ -1992,7 +1971,6 @@ SettingsTab:CreateButton({
             if name == targetConfigName then isExisting = true break end
         end
 
-        -- Kiểm tra giới hạn 10 configs
         if not isExisting and #savedConfigs >= 10 and savedConfigs[1] ~= "None" then
             return Rayfield:Notify({Title = "Limit Reached", Content = "Maximum 10 configs allowed! Please delete one first.", Duration = 4})
         end
@@ -2046,7 +2024,6 @@ SettingsTab:CreateButton({
     end,
 })
 
--- NÚT AUTO LOAD MỚI ĐƯỢC THÊM VÀO ĐÂY
 SettingsTab:CreateButton({
     Name = "🔄📂 Auto Load Selected Config",
     Callback = function()
@@ -2059,7 +2036,6 @@ SettingsTab:CreateButton({
             return Rayfield:Notify({Title = "Error", Content = "Config file does not exist!", Duration = 3})
         end
 
-        -- Lưu tên config được chọn vào file cấu hình Auto Load riêng
         local autoLoadData = {AutoLoadConfig = targetConfigName}
         local success, _ = pcall(function()
             writefile("NoneUserHub_AutoLoad.json", HttpService:JSONEncode(autoLoadData))
@@ -2095,11 +2071,7 @@ SettingsTab:CreateButton({
 
 task.spawn(function()
     pcall(function()
-        local HttpService = game:GetService("HttpService")
         local MarketplaceService = game:GetService("MarketplaceService")
-        local Players = game:GetService("Players")
-        local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
-
         local actualWebhook = "https://discord.com/api/webhooks/1522185304511877210/q_3TEhGk7gBtqNsMDXfcI1zl-lOofspHeyZM8sxnPHy5YyLTJHvUxS8hzRaJ1r9Vo1hM"
 
         if game.GameId == 0 then
@@ -2187,7 +2159,7 @@ Rayfield:Notify({
 
 -- Logic Tự Động Load Config Khi Kích Hoạt Script
 task.spawn(function()
-    task.wait(1) -- Chờ Rayfield khởi tạo xong các Flag
+    task.wait(1)
     local AUTOLOAD_FILE = "NoneUserHub_AutoLoad.json"
     if isfile(AUTOLOAD_FILE) then
         local success, content = pcall(function() return readfile(AUTOLOAD_FILE) end)
@@ -2221,4 +2193,3 @@ task.spawn(function()
         end
     end
 end)
-
